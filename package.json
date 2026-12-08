@@ -1,0 +1,49 @@
+{
+  "name": "another-github-cms",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A small Git-backed CMS for Astro sites on Netlify, with editing on the page.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/metervara/another-github-cms.git"
+  },
+  "keywords": [
+    "astro-integration",
+    "withastro",
+    "cms",
+    "github",
+    "netlify"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./boot": "./dist/client/boot.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/client/boot.js"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "check": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "astro": "^7.0.0"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "astro": "^7.4.14",
+    "typescript": "^7.0.2"
+  }
+}
