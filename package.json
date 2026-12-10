@@ -1,6 +1,6 @@
 {
   "name": "another-github-cms",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "A small Git-backed CMS for Astro sites on Netlify, with editing on the page.",
   "repository": {

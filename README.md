@@ -18,7 +18,7 @@ It is opinionated and has no options for other setups:
 Releases are tarballs attached to this repo's GitHub releases:
 
 ```bash
-npm install https://github.com/metervara/another-github-cms/releases/download/v0.1.0/another-github-cms-0.1.0.tgz
+npm install https://github.com/metervara/another-github-cms/releases/download/v0.2.0/another-github-cms-0.2.0.tgz
 ```
 
 ## Set up

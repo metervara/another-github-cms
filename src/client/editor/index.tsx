@@ -32,7 +32,7 @@ import {
   type EntryRef,
   type State,
 } from './store.js';
-import { PAGE_STYLES, STYLES } from './styles.js';
+import { BAR_OPEN, INSTANT, MOVE_MS, NOTICE_OPEN, PAGE_STYLES, PANEL_OPEN, STYLES } from './styles.js';
 
 function useStore(): State {
   const [state, setState] = useState(getState);
@@ -80,7 +80,9 @@ function Bar({ login, state }: { login: string; state: State }) {
           </button>
         </>
       )}
-      <a href={`${config.basePath}/logout?to=${here()}`}>{local ? 'Stop editing' : 'Sign out'}</a>
+      <a href={`${config.basePath}/logout?to=${here()}`} onClick={leave}>
+        {local ? 'Stop editing' : 'Sign out'}
+      </a>
     </div>
   );
 }
@@ -370,12 +372,20 @@ function Delete({ entry, collection, state }: { entry: EntryRef; collection: Col
 
 function Notice({ state }: { state: State }) {
   const [hidden, setHidden] = useState<unknown>(null);
-  const notice = state.notice;
-  if (!notice || hidden === notice) return null;
+  const notice = state.notice && state.notice !== hidden ? state.notice : null;
+  // The row keeps its words while the page moves back over it.
+  const last = useRef(notice);
+  if (notice) last.current = notice;
+  useEffect(() => {
+    document.documentElement.classList.toggle(NOTICE_OPEN, notice !== null);
+    document.querySelector('cms-editor')?.classList.toggle('noticed', notice !== null);
+  }, [notice]);
+  const shown = last.current;
   return (
-    <div class={`notice ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
-      <p>{notice.text}</p>
-      <button type="button" class="quiet" onClick={() => setHidden(notice)} aria-label="Dismiss">
+    <div class={`notice ${shown?.kind ?? ''}`} role={shown?.kind === 'error' ? 'alert' : 'status'}>
+      {notice && <p title={notice.text}>{notice.text}</p>}
+      {!notice && shown && <p aria-hidden="true">{shown.text}</p>}
+      <button type="button" class="quiet" onClick={() => setHidden(state.notice)} aria-label="Dismiss">
         ✕
       </button>
     </div>
@@ -388,15 +398,43 @@ function App({ login }: { login: string }) {
   useEffect(() => {
     if (state.status === 'ready') syncPage();
   }, [state.status, state.data, state.uploads]);
+  useEffect(() => {
+    document.documentElement.classList.toggle(PANEL_OPEN, state.open !== null);
+    document.querySelector('cms-editor')?.classList.toggle('beside', state.open !== null);
+  }, [state.open]);
+  // The panel keeps what it showed while the page moves back over it.
+  const [shown, setShown] = useState(state.open);
+  useEffect(() => {
+    if (state.open) return setShown(state.open);
+    const timer = setTimeout(() => setShown(null), MOVE_MS);
+    return () => clearTimeout(timer);
+  }, [state.open]);
   return (
     <>
       <style>{STYLES}</style>
       <Bar login={login} state={state} />
       {state.status === 'ready' && <Hover />}
-      <Panel state={state} />
+      <div class="tray">
+        <Panel state={{ ...state, open: state.open ?? shown }} />
+      </div>
+      <div class="sheet" />
       <Notice state={state} />
     </>
   );
+}
+
+/** Remembered for the tab, so the bar only slides into view once and not on every page. */
+const SEEN = 'another-github-cms:bar';
+
+/** Signing out: the page moves back over the editor first, then the browser goes. */
+function leave(event: MouseEvent) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  event.preventDefault();
+  const { href } = event.currentTarget as HTMLAnchorElement;
+  sessionStorage.removeItem(SEEN);
+  document.documentElement.classList.remove(BAR_OPEN, PANEL_OPEN, NOTICE_OPEN);
+  document.querySelector('cms-editor')?.classList.remove('shown', 'beside', 'noticed');
+  setTimeout(() => location.assign(href), MOVE_MS);
 }
 
 export function start(login: string) {
@@ -410,6 +448,25 @@ export function start(login: string) {
   // Keys typed in the editor stay in the editor: the site's own shortcuts must not fire.
   for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (event) => event.stopPropagation());
   document.body.append(host);
+  const page = document.documentElement;
+  const show = () => {
+    page.classList.add(BAR_OPEN);
+    host.classList.add('shown');
+  };
+  if (sessionStorage.getItem(SEEN)) {
+    // Already editing in this tab: everything is in place at once, also a panel left open.
+    page.classList.add(INSTANT);
+    host.classList.add('instant');
+    show();
+    setTimeout(() => {
+      page.classList.remove(INSTANT);
+      host.classList.remove('instant');
+    }, 400);
+  } else {
+    sessionStorage.setItem(SEEN, '1');
+    // Two frames, so the browser has drawn the page without the bar before it starts to move.
+    requestAnimationFrame(() => requestAnimationFrame(show));
+  }
   render(<App login={login} />, host.attachShadow({ mode: 'open' }));
 
   void load();
